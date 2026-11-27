@@ -1,6 +1,6 @@
 /**
  * chat.js
- * persist | YT/Google | click/type/live | cursor | gridded vision click
+ * persist | YT/Google | click/type/live | cursor | gridded vision | study phase1
  */
 
 const AiraChat = {
@@ -450,8 +450,48 @@ const AiraChat = {
     this.updateEngineState();
   },
 
+  studyMsg(r) {
+    const msg = (r && r.msg) || 'Study action fail.';
+    AiraUI.addMessage(msg, false);
+    this.speak(msg);
+  },
+
   async runDeviceAction(action) {
     if (!action) return;
+
+    // Study Phase 1
+    if (action.startsWith('STUDY_START')) {
+      const parts = action.split(':');
+      const mins = parts[1] || 25;
+      if (!window.AiraStudy) {
+        AiraUI.addMessage('study.js load nahi hua.', false);
+        return;
+      }
+      this.studyMsg(AiraStudy.runAction('STUDY_START', mins));
+      return;
+    }
+    if (action === 'BREAK' || action.startsWith('BREAK:')) {
+      const mins = action.indexOf(':') >= 0 ? action.split(':')[1] : 5;
+      if (!window.AiraStudy) return;
+      this.studyMsg(AiraStudy.runAction('BREAK', mins));
+      return;
+    }
+    if (action === 'BREAK_END' || action === 'STUDY_RESUME') {
+      if (!window.AiraStudy) return;
+      this.studyMsg(AiraStudy.runAction('BREAK_END'));
+      return;
+    }
+    if (action === 'STUDY_END' || action === 'STUDY_STOP') {
+      if (!window.AiraStudy) return;
+      this.studyMsg(AiraStudy.runAction('STUDY_END'));
+      return;
+    }
+    if (action === 'FOCUS_STATUS' || action === 'STUDY_STATUS') {
+      if (!window.AiraStudy) return;
+      this.studyMsg(AiraStudy.runAction('FOCUS_STATUS'));
+      return;
+    }
+
     if (action === 'SHOW_SELF') {
       const photo = this.pickRandomSelfPhoto();
       if (photo) AiraUI.addImageMessage(photo, null);
@@ -490,7 +530,16 @@ const AiraChat = {
     if (this.writeMode === 'hindi') langBlock += '- Hindi Devanagari only.\n';
     else if (this.writeMode === 'english') langBlock += '- English only.\n';
     else langBlock += '- Default Hinglish (Roman).\n';
-    return base + timeBlock + langBlock;
+
+    const studyBlock =
+      '\n\nSTUDY MODE ACTIONS (when user wants focus/study/break):\n' +
+      'You may end your reply with ONE tag:\n' +
+      '[[ACTION:STUDY_START:25]] or [[ACTION:STUDY_START:45]] (minutes)\n' +
+      '[[ACTION:BREAK]] or [[ACTION:BREAK:10]]\n' +
+      '[[ACTION:BREAK_END]] [[ACTION:STUDY_END]] [[ACTION:FOCUS_STATUS]]\n' +
+      'Only when user clearly asks for study/break/focus timer.\n';
+
+    return base + timeBlock + langBlock + studyBlock;
   },
 
   async callGemini() {
@@ -617,7 +666,6 @@ const AiraChat = {
     return { error: 'Vision request failed on all keys/models.' };
   },
 
-  /** Gridded screenshot → Gemini → screen pixels */
   async findCoordsByVision(targetLabel) {
     const shot =
       typeof AiraAccess.captureScreenWithGrid === 'function'
@@ -724,6 +772,75 @@ const AiraChat = {
     const input = AiraUI.els.userInput;
     const btn = AiraUI.els.sendBtn;
 
+    // ——— Study Phase 1 ———
+    if (
+      cmd === 'padhai start' || cmd === 'study start' || cmd === 'study on' ||
+      cmd === 'padhai on'
+    ) {
+      input.value = '';
+      if (!window.AiraStudy) {
+        AiraUI.addMessage('study.js load nahi hua. index.html check karo.', false);
+        return true;
+      }
+      this.studyMsg(AiraStudy.start(25));
+      return true;
+    }
+    {
+      const m = cmd.match(/^(?:study|padhai)\s+(\d{1,3})\s*(?:min|mins|minute|minutes)?$/i);
+      if (m) {
+        input.value = '';
+        if (!window.AiraStudy) {
+          AiraUI.addMessage('study.js load nahi hua.', false);
+          return true;
+        }
+        this.studyMsg(AiraStudy.start(m[1]));
+        return true;
+      }
+    }
+    if (
+      cmd === 'break' || cmd === 'break par' || cmd === 'break on' ||
+      cmd.indexOf('break par ja') !== -1 || cmd === 'break lena hai'
+    ) {
+      input.value = '';
+      if (!window.AiraStudy) {
+        AiraUI.addMessage('study.js load nahi hua.', false);
+        return true;
+      }
+      this.studyMsg(AiraStudy.break(5));
+      return true;
+    }
+    {
+      const mb = cmd.match(/^break\s+(\d{1,2})\s*(?:min|mins)?$/i);
+      if (mb) {
+        input.value = '';
+        if (window.AiraStudy) this.studyMsg(AiraStudy.break(mb[1]));
+        return true;
+      }
+    }
+    if (
+      cmd === 'break khatam' || cmd === 'break end' || cmd === 'study resume' ||
+      cmd === 'resume study' || cmd === 'padhai resume'
+    ) {
+      input.value = '';
+      if (window.AiraStudy) this.studyMsg(AiraStudy.endBreak());
+      return true;
+    }
+    if (
+      cmd === 'study band' || cmd === 'padhai band' || cmd === 'study stop' ||
+      cmd === 'study end' || cmd === 'study off' || cmd === 'padhai off'
+    ) {
+      input.value = '';
+      if (window.AiraStudy) this.studyMsg(AiraStudy.stop());
+      return true;
+    }
+    if (
+      cmd === 'focus status' || cmd === 'study status' || cmd === 'padhai status'
+    ) {
+      input.value = '';
+      if (window.AiraStudy) this.studyMsg(AiraStudy.status());
+      return true;
+    }
+
     // CURSOR ON
     if (
       cmd === 'cursor on' || cmd === 'cursor on karo' ||
@@ -754,7 +871,7 @@ const AiraChat = {
       return true;
     }
 
-    // ABSOLUTE edges (NO vision) — before "cursor on top" vision
+    // ABSOLUTE edges
     if (
       cmd === 'cursor top' || cmd === 'cursor on top' ||
       cmd === 'cursor sabse upar' || cmd === 'sabse upar'
@@ -796,7 +913,7 @@ const AiraChat = {
       return true;
     }
 
-    // SNAP next tappable (Phase 3)
+    // SNAP
     {
       let dir = null;
       if (
@@ -838,7 +955,7 @@ const AiraChat = {
       }
     }
 
-    // Vision: cursor to named element (move only)
+    // Vision cursor to element
     {
       let m =
         cmd.match(/^cursor\s+(?:on|to|pe|par)\s+(.+)$/i) ||
@@ -857,7 +974,6 @@ const AiraChat = {
       }
     }
 
-    // Vision click
     if (
       cmd === 'image pe click' || cmd === 'image pe click karo' ||
       cmd === 'image par click' || cmd === 'image par click karo'
@@ -1083,7 +1199,7 @@ const AiraChat = {
       return true;
     }
 
-    // Click: a11y first, then gridded vision
+    // Click
     {
       let clickTarget = null;
       const c = cmd.trim();
