@@ -1,6 +1,6 @@
 /**
  * chat.js
- * persist | YT/Google | click/type/live | cursor | gridded vision | study phase1
+ * persist | YT/Google | click/type/live | cursor | gridded vision | study phase1+2
  */
 
 const AiraChat = {
@@ -456,45 +456,53 @@ const AiraChat = {
     this.speak(msg);
   },
 
-  async runDeviceAction(action) {
+  async runDeviceAction(action, opts) {
     if (!action) return;
+    opts = opts || {};
+    const silent = !!opts.silent;
 
     if (action.startsWith('STUDY_START')) {
       const parts = action.split(':');
       const mins = parts[1] || 25;
       if (!window.AiraStudy) {
-        AiraUI.addMessage('study.js load nahi hua.', false);
+        if (!silent) AiraUI.addMessage('study.js load nahi hua.', false);
         return;
       }
-      this.studyMsg(AiraStudy.runAction('STUDY_START', mins));
+      const r = AiraStudy.runAction('STUDY_START', mins);
+      if (!silent) this.studyMsg(r);
       return;
     }
     if (action.startsWith('STUDY_RESTART')) {
       const parts = action.split(':');
       const mins = parts[1] || 25;
       if (!window.AiraStudy) return;
-      this.studyMsg(AiraStudy.runAction('STUDY_RESTART', mins));
+      const r = AiraStudy.runAction('STUDY_RESTART', mins);
+      if (!silent) this.studyMsg(r);
       return;
     }
     if (action === 'BREAK' || action.startsWith('BREAK:')) {
       const mins = action.indexOf(':') >= 0 ? action.split(':')[1] : 5;
       if (!window.AiraStudy) return;
-      this.studyMsg(AiraStudy.runAction('BREAK', mins));
+      const r = AiraStudy.runAction('BREAK', mins);
+      if (!silent) this.studyMsg(r);
       return;
     }
     if (action === 'BREAK_END' || action === 'STUDY_RESUME') {
       if (!window.AiraStudy) return;
-      this.studyMsg(AiraStudy.runAction('BREAK_END'));
+      const r = AiraStudy.runAction('BREAK_END');
+      if (!silent) this.studyMsg(r);
       return;
     }
     if (action === 'STUDY_END' || action === 'STUDY_STOP') {
       if (!window.AiraStudy) return;
-      this.studyMsg(AiraStudy.runAction('STUDY_END'));
+      const r = AiraStudy.runAction('STUDY_END');
+      if (!silent) this.studyMsg(r);
       return;
     }
     if (action === 'FOCUS_STATUS' || action === 'STUDY_STATUS') {
       if (!window.AiraStudy) return;
-      this.studyMsg(AiraStudy.runAction('FOCUS_STATUS'));
+      const r = AiraStudy.runAction('FOCUS_STATUS');
+      if (!silent) this.studyMsg(r);
       return;
     }
 
@@ -553,13 +561,16 @@ const AiraChat = {
     const studyBlock =
       '\n\nSTUDY MODE:\n' +
       studyState +
-      'When user wants focus/study/break, end reply with ONE tag only:\n' +
-      '[[ACTION:STUDY_START:25]] or [[ACTION:STUDY_START:45]] — only if session is OFF or user clearly wants a NEW timer after stop.\n' +
-      '[[ACTION:STUDY_RESTART:25]] — only if user says restart / naya timer from zero.\n' +
+      'When user wants focus / study / break / status, give a short natural confirmation in the current reply language, then end the reply with EXACTLY ONE tag:\n' +
+      '[[ACTION:STUDY_START:25]] or [[ACTION:STUDY_START:45]] — only if session is OFF, or user clearly wants a brand new timer after stopping.\n' +
+      '[[ACTION:STUDY_RESTART:25]] — only if user says restart / naya timer / from zero.\n' +
       '[[ACTION:BREAK]] or [[ACTION:BREAK:10]]\n' +
-      '[[ACTION:BREAK_END]] [[ACTION:STUDY_END]] [[ACTION:FOCUS_STATUS]]\n' +
-      'If session is already ON and user says start/focus again WITHOUT restart, do NOT start a new timer. Use [[ACTION:FOCUS_STATUS]] and tell remaining time.\n' +
-      'Never show the [[ACTION:...]] text to the user in a visible way — system strips it.\n';
+      '[[ACTION:BREAK_END]] or [[ACTION:STUDY_RESUME]]\n' +
+      '[[ACTION:STUDY_END]] or [[ACTION:STUDY_STOP]]\n' +
+      '[[ACTION:FOCUS_STATUS]] or [[ACTION:STUDY_STATUS]]\n' +
+      'If session is already ON and user says start/focus again WITHOUT saying restart, do NOT emit STUDY_START. Emit [[ACTION:FOCUS_STATUS]] and tell remaining time naturally.\n' +
+      'Never write the [[ACTION:...]] text as visible content — the system strips it automatically.\n' +
+      'Prefer one short friendly sentence + the tag. Avoid double-confirmations or robotic status dumps.\n';
 
     return base + timeBlock + langBlock + studyBlock;
   },
@@ -1398,7 +1409,8 @@ const AiraChat = {
         } else if (action === 'OPEN_TERMINAL') {
           AiraUI.openTerminal();
         } else {
-          await this.runDeviceAction(action);
+          // Phase 2: if Gemini already gave natural text, run action silently (no double message)
+          await this.runDeviceAction(action, { silent: !!reply });
         }
       }
       this.conversationHistory.push({ role: 'model', parts: [{ text: result.text }] });
