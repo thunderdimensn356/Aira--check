@@ -459,7 +459,6 @@ const AiraChat = {
   async runDeviceAction(action) {
     if (!action) return;
 
-    // Study Phase 1
     if (action.startsWith('STUDY_START')) {
       const parts = action.split(':');
       const mins = parts[1] || 25;
@@ -468,6 +467,13 @@ const AiraChat = {
         return;
       }
       this.studyMsg(AiraStudy.runAction('STUDY_START', mins));
+      return;
+    }
+    if (action.startsWith('STUDY_RESTART')) {
+      const parts = action.split(':');
+      const mins = parts[1] || 25;
+      if (!window.AiraStudy) return;
+      this.studyMsg(AiraStudy.runAction('STUDY_RESTART', mins));
       return;
     }
     if (action === 'BREAK' || action.startsWith('BREAK:')) {
@@ -531,13 +537,29 @@ const AiraChat = {
     else if (this.writeMode === 'english') langBlock += '- English only.\n';
     else langBlock += '- Default Hinglish (Roman).\n';
 
+    let studyState = 'Study session: OFF.\n';
+    if (window.AiraStudy && AiraStudy.active) {
+      studyState =
+        'Study session: ON. Remaining focus: ' +
+        AiraStudy.fmt(AiraStudy.leftSec) +
+        ' of ' +
+        AiraStudy.fmt(AiraStudy.totalSec) +
+        (AiraStudy.onBreak
+          ? '. Currently ON BREAK, break left: ' + AiraStudy.fmt(AiraStudy.breakLeftSec)
+          : '') +
+        '.\n';
+    }
+
     const studyBlock =
-      '\n\nSTUDY MODE ACTIONS (when user wants focus/study/break):\n' +
-      'You may end your reply with ONE tag:\n' +
-      '[[ACTION:STUDY_START:25]] or [[ACTION:STUDY_START:45]] (minutes)\n' +
+      '\n\nSTUDY MODE:\n' +
+      studyState +
+      'When user wants focus/study/break, end reply with ONE tag only:\n' +
+      '[[ACTION:STUDY_START:25]] or [[ACTION:STUDY_START:45]] — only if session is OFF or user clearly wants a NEW timer after stop.\n' +
+      '[[ACTION:STUDY_RESTART:25]] — only if user says restart / naya timer from zero.\n' +
       '[[ACTION:BREAK]] or [[ACTION:BREAK:10]]\n' +
       '[[ACTION:BREAK_END]] [[ACTION:STUDY_END]] [[ACTION:FOCUS_STATUS]]\n' +
-      'Only when user clearly asks for study/break/focus timer.\n';
+      'If session is already ON and user says start/focus again WITHOUT restart, do NOT start a new timer. Use [[ACTION:FOCUS_STATUS]] and tell remaining time.\n' +
+      'Never show the [[ACTION:...]] text to the user in a visible way — system strips it.\n';
 
     return base + timeBlock + langBlock + studyBlock;
   },
@@ -772,28 +794,37 @@ const AiraChat = {
     const input = AiraUI.els.userInput;
     const btn = AiraUI.els.sendBtn;
 
-    // ——— Study Phase 1 ———
+    // ——— Study Phase 1 (fixed: no double start) ———
     if (
       cmd === 'padhai start' || cmd === 'study start' || cmd === 'study on' ||
-      cmd === 'padhai on'
+      cmd === 'padhai on' || cmd === 'focus start' || cmd === 'focus on' ||
+      cmd === 'focus time' || cmd === 'focus mode'
     ) {
       input.value = '';
       if (!window.AiraStudy) {
         AiraUI.addMessage('study.js load nahi hua. index.html check karo.', false);
         return true;
       }
-      this.studyMsg(AiraStudy.start(25));
+      this.studyMsg(AiraStudy.start(25, false));
       return true;
     }
     {
-      const m = cmd.match(/^(?:study|padhai)\s+(\d{1,3})\s*(?:min|mins|minute|minutes)?$/i);
+      const m = cmd.match(/^(?:study|padhai|focus)\s+(\d{1,3})\s*(?:min|mins|minute|minutes)?$/i);
       if (m) {
         input.value = '';
         if (!window.AiraStudy) {
           AiraUI.addMessage('study.js load nahi hua.', false);
           return true;
         }
-        this.studyMsg(AiraStudy.start(m[1]));
+        this.studyMsg(AiraStudy.start(m[1], false));
+        return true;
+      }
+    }
+    {
+      const m2 = cmd.match(/^(?:study|padhai|focus)\s+restart\s+(\d{1,3})?$/i);
+      if (m2) {
+        input.value = '';
+        if (window.AiraStudy) this.studyMsg(AiraStudy.start(m2[1] || 25, true));
         return true;
       }
     }
@@ -827,14 +858,16 @@ const AiraChat = {
     }
     if (
       cmd === 'study band' || cmd === 'padhai band' || cmd === 'study stop' ||
-      cmd === 'study end' || cmd === 'study off' || cmd === 'padhai off'
+      cmd === 'study end' || cmd === 'study off' || cmd === 'padhai off' ||
+      cmd === 'focus band' || cmd === 'focus off' || cmd === 'focus end'
     ) {
       input.value = '';
       if (window.AiraStudy) this.studyMsg(AiraStudy.stop());
       return true;
     }
     if (
-      cmd === 'focus status' || cmd === 'study status' || cmd === 'padhai status'
+      cmd === 'focus status' || cmd === 'study status' || cmd === 'padhai status' ||
+      cmd === 'focus sttus' || cmd === 'focus ststus'
     ) {
       input.value = '';
       if (window.AiraStudy) this.studyMsg(AiraStudy.status());
@@ -859,7 +892,6 @@ const AiraChat = {
       return true;
     }
 
-    // CURSOR OFF
     if (
       cmd === 'cursor off' || cmd === 'cursor band' ||
       cmd === 'hide cursor' || cmd === 'cursor hide'
@@ -871,7 +903,6 @@ const AiraChat = {
       return true;
     }
 
-    // ABSOLUTE edges
     if (
       cmd === 'cursor top' || cmd === 'cursor on top' ||
       cmd === 'cursor sabse upar' || cmd === 'sabse upar'
@@ -913,7 +944,6 @@ const AiraChat = {
       return true;
     }
 
-    // SNAP
     {
       let dir = null;
       if (
@@ -955,7 +985,6 @@ const AiraChat = {
       }
     }
 
-    // Vision cursor to element
     {
       let m =
         cmd.match(/^cursor\s+(?:on|to|pe|par)\s+(.+)$/i) ||
@@ -1009,7 +1038,6 @@ const AiraChat = {
       return true;
     }
 
-    // YouTube search
     {
       let q = null;
       const m =
@@ -1025,7 +1053,6 @@ const AiraChat = {
       }
     }
 
-    // Google search
     {
       let q = null;
       const m =
@@ -1199,7 +1226,6 @@ const AiraChat = {
       return true;
     }
 
-    // Click
     {
       let clickTarget = null;
       const c = cmd.trim();
