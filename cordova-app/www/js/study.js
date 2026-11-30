@@ -12,11 +12,41 @@ const AiraStudy = {
   tickTimer: null,
   startedAt: 0,
 
-  /** minutes: number, default 25 */
-  start(minutes) {
+  /**
+   * minutes: number, default 25
+   * force: true = pehle se active ho to bhi naya timer
+   */
+  start(minutes, force) {
     let m = parseInt(minutes, 10);
     if (!m || m < 1) m = 25;
     if (m > 180) m = 180;
+
+    // Pehle se chal raha → reset mat karo (jab tak force na ho)
+    if (this.active && !force) {
+      if (this.onBreak) {
+        return {
+          ok: true,
+          already: true,
+          msg:
+            'Study pehle se ON (abhi BREAK). Focus bacha: ' +
+            this.fmt(this.leftSec) +
+            '. Break bacha: ' +
+            this.fmt(this.breakLeftSec) +
+            '. Naya timer: "study band" phir "study 25".'
+        };
+      }
+      return {
+        ok: true,
+        already: true,
+        msg:
+          'Study pehle se ON — bacha ' +
+          this.fmt(this.leftSec) +
+          ' / ' +
+          this.fmt(this.totalSec) +
+          '. Naya timer chahiye to pehle "study band", phir "study 25".'
+      };
+    }
+
     this.stopTick();
     this.active = true;
     this.onBreak = false;
@@ -28,7 +58,10 @@ const AiraStudy = {
     return {
       ok: true,
       minutes: m,
-      msg: 'Study mode ON — ' + m + ' min. Break: "break". Band: "study band".'
+      msg:
+        'Study mode ON — ' +
+        m +
+        ' min. Break: "break". Band: "study band".'
     };
   },
 
@@ -44,7 +77,10 @@ const AiraStudy = {
     return {
       ok: true,
       minutes: m,
-      msg: 'Break ' + m + ' min. Padhai: "break khatam" / "study resume".'
+      msg:
+        'Break ' +
+        m +
+        ' min. Padhai: "break khatam" / "study resume".'
     };
   },
 
@@ -57,7 +93,10 @@ const AiraStudy = {
     }
     this.onBreak = false;
     this.breakLeftSec = 0;
-    return { ok: true, msg: 'Break khatam — focus wapas. Bacha: ' + this.fmt(this.leftSec) };
+    return {
+      ok: true,
+      msg: 'Break khatam — focus wapas. Bacha: ' + this.fmt(this.leftSec)
+    };
   },
 
   stop() {
@@ -78,17 +117,28 @@ const AiraStudy = {
 
   status() {
     if (!this.active) {
-      return { ok: true, msg: 'Study off. Start: "study 25" / "padhai start".' };
+      return {
+        ok: true,
+        msg: 'Study off. Start: "study 25" / "padhai start".'
+      };
     }
     if (this.onBreak) {
       return {
         ok: true,
-        msg: 'Break par — bacha ' + this.fmt(this.breakLeftSec) + '. Focus bacha: ' + this.fmt(this.leftSec)
+        msg:
+          'Break par — bacha ' +
+          this.fmt(this.breakLeftSec) +
+          '. Focus bacha: ' +
+          this.fmt(this.leftSec)
       };
     }
     return {
       ok: true,
-      msg: 'Focus chal raha — bacha ' + this.fmt(this.leftSec) + ' / ' + this.fmt(this.totalSec)
+      msg:
+        'Focus chal raha — bacha ' +
+        this.fmt(this.leftSec) +
+        ' / ' +
+        this.fmt(this.totalSec)
     };
   },
 
@@ -118,7 +168,9 @@ const AiraStudy = {
       if (this.breakLeftSec <= 0) {
         this.onBreak = false;
         this.breakLeftSec = 0;
-        this.notify('Break khatam — wapas focus. Bacha ' + this.fmt(this.leftSec));
+        this.notify(
+          'Break khatam — wapas focus. Bacha ' + this.fmt(this.leftSec)
+        );
       }
       return;
     }
@@ -127,7 +179,9 @@ const AiraStudy = {
       this.leftSec = 0;
       this.active = false;
       this.stopTick();
-      this.notify('Session complete. ' + this.fmt(this.totalSec) + ' focus. Rest le lo.');
+      this.notify(
+        'Session complete. ' + this.fmt(this.totalSec) + ' focus. Rest le lo.'
+      );
     }
   },
 
@@ -145,7 +199,8 @@ const AiraStudy = {
   /** Gemini / fast-path actions */
   runAction(name, arg) {
     const a = (name || '').toUpperCase().trim();
-    if (a === 'STUDY_START') return this.start(arg || 25);
+    if (a === 'STUDY_START') return this.start(arg || 25, false);
+    if (a === 'STUDY_RESTART') return this.start(arg || 25, true);
     if (a === 'BREAK') return this.break(arg || 5);
     if (a === 'BREAK_END' || a === 'STUDY_RESUME') return this.endBreak();
     if (a === 'STUDY_END' || a === 'STUDY_STOP') return this.stop();
