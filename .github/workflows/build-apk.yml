@@ -1,3 +1,4 @@
+
 name: Build Aira Android APK
 
 on:
@@ -81,14 +82,24 @@ jobs:
             echo "Copied AiraCursorOverlay.java"
           fi
 
+          # Phase 3: Study Bubble Overlay
+          if [ -f native/java/AiraStudyBubbleOverlay.java ]; then
+            cp native/java/AiraStudyBubbleOverlay.java platforms/android/app/src/main/java/com/aira/app/
+            echo "Copied AiraStudyBubbleOverlay.java"
+          else
+            echo "ERROR: AiraStudyBubbleOverlay.java not found"
+            exit 1
+          fi
+
           # XML service config
           if [ -f native/xml/aira_accessibility_service.xml ]; then
             cp native/xml/aira_accessibility_service.xml platforms/android/app/src/main/res/xml/
             echo "Copied aira_accessibility_service.xml"
           fi
 
-          # Custom strings (no app_name duplicate)
+          # Custom strings
           AIRA_STRINGS="platforms/android/app/src/main/res/values/aira_strings.xml"
+
           if [ ! -f "$AIRA_STRINGS" ]; then
             echo '<?xml version="1.0" encoding="utf-8"?>' > "$AIRA_STRINGS"
             echo '<resources>' >> "$AIRA_STRINGS"
@@ -105,7 +116,7 @@ jobs:
             echo "Added Accessibility Service to AndroidManifest"
           fi
 
-          # Live / stay-live foreground service
+          # Live foreground service
           if [ -f "$MANIFEST" ] && ! grep -q "AiraLiveService" "$MANIFEST"; then
             sed -i 's|</application>|        <service android:name=".AiraLiveService" android:exported="false" android:foregroundServiceType="microphone" />\n    </application>|' "$MANIFEST"
             echo "Added AiraLiveService to AndroidManifest"
