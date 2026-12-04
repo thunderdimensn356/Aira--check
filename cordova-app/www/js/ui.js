@@ -43,6 +43,34 @@ const AiraUI = {
     this.ensureImageViewer();
   },
 
+  openChatFromBubble() {
+    // Close any open overlays or panels.
+    if (this.els.drawer) this.els.drawer.classList.remove('open');
+    if (this.els.overlay) this.els.overlay.classList.remove('visible');
+
+    if (this.els.settingsModal) {
+      this.els.settingsModal.classList.remove('active');
+    }
+
+    if (typeof this.closeTerminal === 'function') {
+      this.closeTerminal();
+    }
+
+    // Focus the existing chat input after the app becomes active.
+    const input = this.els.userInput ||
+      document.getElementById('userInput');
+
+    if (input) {
+      setTimeout(() => {
+        input.focus();
+        input.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 250);
+    }
+
+    console.log('[AiraUI] Chat opened from floating bubble.');
+    return true;
+  },
+
   bindDrawer() {
     const { drawer, overlay } = this.els;
 

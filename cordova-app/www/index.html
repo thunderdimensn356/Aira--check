@@ -250,6 +250,7 @@
   <script src="js/voice.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/chat.js"></script>
+  <script src="js/aira_bubble.js"></script>
 
   <script>
     function startAira() {
@@ -281,6 +282,10 @@
     document.addEventListener("deviceready", function () {
       window._airaStarted = true;
       startAira();
+
+      if (window.AiraBubble && AiraBubble.init) {
+        AiraBubble.init();
+      }
     }, false);
 
     document.addEventListener("DOMContentLoaded", function () {

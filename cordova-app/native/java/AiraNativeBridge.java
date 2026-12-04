@@ -431,6 +431,63 @@ public class AiraNativeBridge {
         }
     }
 
+        // ─── AIRA Assistant Floating Orb ─────────────────────
+
+    @JavascriptInterface
+    public boolean showAssistantBubble() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    && !Settings.canDrawOverlays(appContext)) {
+                openOverlaySettings();
+                return false;
+            }
+
+            AiraAssistantBubbleOverlay.get(appContext).show();
+            return true;
+
+        } catch (Exception e) {
+            Log.e(TAG, "showAssistantBubble", e);
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean hideAssistantBubble() {
+        try {
+            AiraAssistantBubbleOverlay.get(appContext).hide();
+            return true;
+
+        } catch (Exception e) {
+            Log.e(TAG, "hideAssistantBubble", e);
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean isAssistantBubbleVisible() {
+        try {
+            return AiraAssistantBubbleOverlay.get(appContext).isVisible();
+
+        } catch (Exception e) {
+            Log.e(TAG, "isAssistantBubbleVisible", e);
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void setAssistantBubbleState(String state) {
+        try {
+            if (state == null) return;
+
+            AiraAssistantBubbleOverlay
+                    .get(appContext)
+                    .setState(state);
+
+        } catch (Exception e) {
+            Log.e(TAG, "setAssistantBubbleState", e);
+        }
+    }
+
     // ─── Live ──────────────────────────────────────────────
 
     @JavascriptInterface

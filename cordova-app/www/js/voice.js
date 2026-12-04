@@ -123,10 +123,32 @@ const AiraVoice = {
     try {
       if (this.hasTts()) window.AiraTts.stop();
     } catch (e) {}
+
     if (this.hasWebTts()) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
+
     this.speaking = false;
+
+    if (window.AiraBubble) {
+      AiraBubble.setState(this.listening ? 'listening' : 'idle');
+    }
+  },
+
+  onNativeTtsStart() {
+    this.speaking = true;
+
+    if (window.AiraBubble) {
+      AiraBubble.setState('speaking');
+    }
+  },
+
+  onNativeTtsEnd() {
+    this.speaking = false;
+
+    if (window.AiraBubble) {
+      AiraBubble.setState(this.listening ? 'listening' : 'idle');
+    }
   },
 
   speak(text) {
@@ -137,9 +159,14 @@ const AiraVoice = {
       .replace(/\[\[ACTION:[^\]]+\]\]/gi, '')
       .replace(/\s+/g, ' ')
       .trim();
+
     if (!clean) return;
 
     this.stop();
+
+    if (window.AiraBubble) {
+      AiraBubble.setState('thinking');
+    }
 
     if (this.hasTts()) {
       try {
@@ -151,15 +178,42 @@ const AiraVoice = {
       }
     }
 
-    if (!this.hasWebTts()) return;
+    if (!this.hasWebTts()) {
+      if (window.AiraBubble) AiraBubble.setState('idle');
+      return;
+    }
 
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'hi-IN';
-    u.onend = () => { this.speaking = false; };
-    u.onerror = () => { this.speaking = false; };
+
+    u.onstart = () => {
+      this.speaking = true;
+      if (window.AiraBubble) AiraBubble.setState('speaking');
+    };
+
+    u.onend = () => {
+      this.speaking = false;
+      if (window.AiraBubble) {
+        AiraBubble.setState(this.listening ? 'listening' : 'idle');
+      }
+    };
+
+    u.onerror = () => {
+      this.speaking = false;
+      if (window.AiraBubble) {
+        AiraBubble.setState(this.listening ? 'listening' : 'idle');
+      }
+    };
+
     this.speaking = true;
+
     setTimeout(() => {
-      try { window.speechSynthesis.speak(u); } catch (e) { this.speaking = false; }
+      try {
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        this.speaking = false;
+        if (window.AiraBubble) AiraBubble.setState('idle');
+      }
     }, 50);
   },
 
@@ -168,6 +222,7 @@ const AiraVoice = {
       alert('Mic engine nahi mila. Naya APK (AiraStt) install karo.');
       return;
     }
+
     try {
       window.AiraStt.startListening();
     } catch (e) {
@@ -179,6 +234,11 @@ const AiraVoice = {
   stopListening() {
     this.listening = false;
     this.updateToggleUI();
+
+    if (window.AiraBubble) {
+      AiraBubble.setState(this.speaking ? 'speaking' : 'idle');
+    }
+
     try {
       if (this.hasStt()) window.AiraStt.stopListening();
     } catch (e) {}
@@ -189,17 +249,31 @@ const AiraVoice = {
   onSttStart() {
     this.listening = true;
     this.updateToggleUI();
+
+    if (window.AiraBubble) {
+      AiraBubble.setState('listening');
+    }
   },
 
   onSttEnd() {
     this.listening = false;
     this.updateToggleUI();
+
+    if (window.AiraBubble) {
+      AiraBubble.setState(this.speaking ? 'speaking' : 'idle');
+    }
   },
 
   onSttError(code) {
     this.listening = false;
     this.updateToggleUI();
+
     console.warn('[STT]', code);
+
+    if (window.AiraBubble) {
+      AiraBubble.setState(this.speaking ? 'speaking' : 'idle');
+    }
+
     if (code === 'mic-permission') {
       alert('Mic permission do: Settings → Apps → Aira → Microphone');
     }

@@ -1387,9 +1387,18 @@ const AiraChat = {
     input.style.height = 'auto';
     btn.disabled = true;
     AiraUI.showTyping();
+    if (window.AiraBubble) AiraBubble.setState('thinking');
+
     this.conversationHistory.push({ role: 'user', parts: [{ text: text }] });
-    const result = await this.callGemini();
-    AiraUI.hideTyping();
+
+    let result;
+    try {
+      result = await this.callGemini();
+    } catch (error) {
+      result = { text: null, error: error.message || 'Request failed' };
+    } finally {
+      AiraUI.hideTyping();
+    }
     if (result.text) {
       let reply = result.text;
       const actionMatch = reply.match(/\[\[ACTION:([^\]]+)\]\]/);
@@ -1436,6 +1445,9 @@ const AiraChat = {
     }
     this.persistChat();
     this.updateEngineState();
+    if (window.AiraBubble && !(window.AiraVoice && AiraVoice.speaking)) {
+      AiraBubble.setState('idle');
+    }
     btn.disabled = false;
     input.focus();
   },
