@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,7 +13,7 @@
 
   <script src="cordova.js"></script>
   <script src="js/study.js"></script>
-  
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
@@ -253,6 +254,10 @@
 
   <script>
     function startAira() {
+      if (window._airaStarted) return;
+
+      window._airaStarted = true;
+
       try {
         if (window.AiraVoice && AiraVoice.init) {
           AiraVoice.init();
@@ -278,19 +283,17 @@
       }
     }
 
-    document.addEventListener("deviceready", function () {
-      window._airaStarted = true;
-      startAira();
-    }, false);
-
-    document.addEventListener("DOMContentLoaded", function () {
-      setTimeout(function () {
-        if (!window._airaStarted) {
-          window._airaStarted = true;
-          startAira();
-        }
-      }, 250);
-    });
+    // Native Cordova APK: wait until native environment is ready.
+    if (window.cordova) {
+      document.addEventListener("deviceready", startAira, false);
+    } else {
+      // Browser preview: start after the DOM is ready.
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", startAira, false);
+      } else {
+        startAira();
+      }
+    }
   </script>
 </body>
 </html>
